@@ -1,0 +1,961 @@
+{
+  "info": {
+    "name": "Workshop 4 - Auth & Authorization Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000", "type": "string" },
+    { "key": "user_a_email", "value": "usera@example.com", "type": "string" },
+    { "key": "user_b_email", "value": "userb@example.com", "type": "string" },
+    { "key": "user_password", "value": "Password123!", "type": "string" },
+    { "key": "admin_email", "value": "admin@example.com", "type": "string" },
+    { "key": "admin_password", "value": "Admin@123", "type": "string" },
+    { "key": "course_id", "value": "1", "type": "string" },
+    { "key": "csrf_token", "value": "", "type": "string" },
+    { "key": "session_before_login", "value": "", "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(pm.request.method)) {",
+          "    const token = pm.collectionVariables.get('csrf_token');",
+          "    if (token) {",
+          "        pm.request.headers.upsert({ key: 'X-CSRF-TOKEN', value: token });",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const body = pm.response.text() || '';",
+          "const tokenMatch = body.match(/name=\"_token\"\\s+value=\"([^\"]+)\"/);",
+          "if (tokenMatch && tokenMatch[1]) {",
+          "    pm.collectionVariables.set('csrf_token', tokenMatch[1]);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "00_Get_Register_Page (Init CSRF)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Register page loads (200 OK) with CSRF token', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.collectionVariables.get('csrf_token')).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "01_Register_Success",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('user_a_email', 'usera_' + Date.now() + '@example.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Redirects to /courses after registration', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "User A", "type": "text" },
+            { "key": "email", "value": "{{user_a_email}}", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" },
+            { "key": "password_confirmation", "value": "{{user_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "01b_Get_Courses_CSRF_After_Register",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authenticated /courses loads (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "01c_Logout_After_Register",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logs out User A before validation tests', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
+      }
+    },
+    {
+      "name": "02_Get_Register_Page_For_Validation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Register page loads with CSRF token', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.collectionVariables.get('csrf_token')).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "02a_Duplicate_Email",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Duplicate email is rejected with 422', function () {",
+              "    pm.response.to.have.status(422);",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.errors).to.have.property('email');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "Duplicate User", "type": "text" },
+            { "key": "email", "value": "{{user_a_email}}", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" },
+            { "key": "password_confirmation", "value": "{{user_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "02b_Invalid_Email",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Invalid email is rejected with 422', function () {",
+              "    pm.response.to.have.status(422);",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.errors).to.have.property('email');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "Bad Email User", "type": "text" },
+            { "key": "email", "value": "not-an-email", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" },
+            { "key": "password_confirmation", "value": "{{user_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "02c_Missing_Fields",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Missing fields are rejected with 422', function () {",
+              "    pm.response.to.have.status(422);",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.errors).to.have.all.keys('name', 'email', 'password');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": []
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "02d_Mismatched_Passwords",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Mismatched passwords are rejected with 422', function () {",
+              "    pm.response.to.have.status(422);",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.errors).to.have.property('password');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "Mismatch User", "type": "text" },
+            { "key": "email", "value": "mismatch@example.com", "type": "text" },
+            { "key": "password", "value": "Password123!", "type": "text" },
+            { "key": "password_confirmation", "value": "Different123!", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "03_Default_User_Role (Register User B with role=admin attempt)",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('user_b_email', 'userb_' + Date.now() + '@example.com');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Registers successfully; verify role=user in MySQL users table', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "User B", "type": "text" },
+            { "key": "email", "value": "{{user_b_email}}", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" },
+            { "key": "password_confirmation", "value": "{{user_password}}", "type": "text" },
+            { "key": "role", "value": "admin", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
+      }
+    },
+    {
+      "name": "03b_Get_Courses_CSRF_After_User_B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Authenticated /courses loads (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "07a_Logout_Success",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logs out and redirects to /login', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
+      }
+    },
+    {
+      "name": "06a_Protected_Courses",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unauthenticated GET /courses redirects to /login', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "06b_Protected_Students",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Unauthenticated GET /students redirects to /login', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/students", "host": ["{{base_url}}"], "path": ["students"] }
+      }
+    },
+    {
+      "name": "04_Get_Login_Page",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie');",
+              "setCookies.forEach(c => {",
+              "    const m = c.value.match(/laravel-session=([^;]+)/);",
+              "    if (m && m[1]) { pm.collectionVariables.set('session_before_login', m[1]); }",
+              "});",
+              "pm.test('Login page loads (200 OK) with CSRF token', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.collectionVariables.get('csrf_token')).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "05_Invalid_Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie');",
+              "setCookies.forEach(c => {",
+              "    const m = c.value.match(/laravel-session=([^;]+)/);",
+              "    if (m && m[1]) { pm.collectionVariables.set('session_before_login', m[1]); }",
+              "});",
+              "pm.test('Invalid credentials rejected with generic error', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.text()).to.include('The provided credentials do not match our records.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "email", "value": "{{user_a_email}}", "type": "text" },
+            { "key": "password", "value": "WrongPassword!", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "04_08_Login_Success_And_Session_Regeneration (User A)",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Valid login redirects to /courses', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});",
+              "pm.test('Session cookie regenerated on login', function () {",
+              "    const before = pm.collectionVariables.get('session_before_login');",
+              "    let after = '';",
+              "    const setCookies = pm.response.headers.filter(h => h.key.toLowerCase() === 'set-cookie');",
+              "    setCookies.forEach(c => {",
+              "        const m = c.value.match(/laravel-session=([^;]+)/);",
+              "        if (m && m[1]) { after = m[1]; }",
+              "    });",
+              "    pm.expect(after).to.be.a('string').and.not.empty;",
+              "    pm.expect(before).to.be.a('string').and.not.empty;",
+              "    pm.expect(after).to.not.eql(before);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "email", "value": "{{user_a_email}}", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "12a_Get_Courses_After_User_A_Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User A /courses loads (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "12_Create_Course_As_User_A (Verify user_id ignores spoofed value)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Course created and listed for User A', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.text()).to.include('User A Course');",
+              "});",
+              "const match = pm.response.text().match(/courses\\/(\\d+)/);",
+              "if (match && match[1]) {",
+              "    pm.collectionVariables.set('course_id', match[1]);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "User A Course", "type": "text" },
+            { "key": "description", "value": "Owned by User A", "type": "text" },
+            { "key": "duration", "value": "6", "type": "text" },
+            { "key": "fee", "value": "1500.00", "type": "text" },
+            { "key": "difficulty", "value": "Medium", "type": "text" },
+            { "key": "is_active", "value": "1", "type": "text" },
+            { "key": "user_id", "value": "999", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "07a_Logout_User_A_Before_User_B",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Logged out User A', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
+      }
+    },
+    {
+      "name": "07b_Access_After_Logout",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Access denied after logout (redirects to /login)', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "10_Get_Login_Page_For_User_B",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login page loads (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "10_Login_As_User_B",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B logged in', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "email", "value": "{{user_b_email}}", "type": "text" },
+            { "key": "password", "value": "{{user_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "10_Get_Courses_After_User_B_Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B /courses loads and hides User A course', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.text()).to.not.include('User A Course');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "10a_Owner_View_Restriction (User B views User A course)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B receives 403 Forbidden viewing User A course', function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    },
+    {
+      "name": "10b_Owner_Edit_Restriction (User B updates User A course)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B receives 403 Forbidden updating User A course', function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "Hijacked Course", "type": "text" },
+            { "key": "duration", "value": "4", "type": "text" },
+            { "key": "fee", "value": "500", "type": "text" },
+            { "key": "difficulty", "value": "Easy", "type": "text" },
+            { "key": "is_active", "value": "1", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    },
+    {
+      "name": "10c_Owner_Delete_Restriction (User B deletes User A course)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B receives 403 Forbidden deleting User A course', function () {",
+              "    pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    },
+    {
+      "name": "11a_Logout_User_B",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('User B logged out', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/login');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
+      }
+    },
+    {
+      "name": "11_Get_Login_Page_For_Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login page loads (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "11b_Login_As_Admin",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin logged in', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "email", "value": "{{admin_email}}", "type": "text" },
+            { "key": "password", "value": "{{admin_password}}", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
+      }
+    },
+    {
+      "name": "11_Get_Courses_After_Admin_Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin /courses lists User A course', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.text()).to.include('User A Course');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses", "host": ["{{base_url}}"], "path": ["courses"] }
+      }
+    },
+    {
+      "name": "11c_Admin_Access_View_Course",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin can view User A course (200 OK)', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.text()).to.include('User A Course');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    },
+    {
+      "name": "11d_Admin_Access_Edit_Course",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin can update User A course', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses/' + pm.collectionVariables.get('course_id'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "name", "value": "Admin Updated Course", "type": "text" },
+            { "key": "description", "value": "Updated by Admin", "type": "text" },
+            { "key": "duration", "value": "8", "type": "text" },
+            { "key": "fee", "value": "2000.00", "type": "text" },
+            { "key": "difficulty", "value": "Hard", "type": "text" },
+            { "key": "is_active", "value": "1", "type": "text" }
+          ]
+        },
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    },
+    {
+      "name": "11e_Admin_Access_Delete_Course",
+      "protocolProfileBehavior": { "followRedirects": false },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Admin can delete User A course', function () {",
+              "    pm.expect(pm.response.code).to.eql(302);",
+              "    pm.expect(pm.response.headers.get('Location')).to.include('/courses');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{base_url}}/courses/{{course_id}}", "host": ["{{base_url}}"], "path": ["courses", "{{course_id}}"] }
+      }
+    }
+  ]
+}
